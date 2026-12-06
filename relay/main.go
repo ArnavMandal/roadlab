@@ -320,13 +320,13 @@ func (a *API) routes() http.Handler {
 		if splitErr != nil {
 			host = r.Host
 		}
-		if host != "127.0.0.1" && host != "localhost" {
+		if !access.hosts[host] {
 			jsonOut(w, 403, map[string]string{"error": "host forbidden"})
 			return
 		}
 
 		// Reject browser cross-origin writes; no CORS is enabled. Next proxies /api.
-		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://localhost:3000" && origin != "http://127.0.0.1:3000" {
+		if origin := r.Header.Get("Origin"); origin != "" && !access.origins[origin] {
 			jsonOut(w, 403, map[string]string{"error": "origin forbidden"})
 			return
 		}
@@ -367,13 +367,74 @@ func (a *API) artifact(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	http.ServeContent(w, r, name, st.ModTime(), f)
 }
+// accessPolicy is the Host/Origin allowlist (DNS-rebinding and cross-origin defence).
+// The default is the original localhost-only policy. Container and Kubernetes
+// deployments opt in to extra names (e.g. the Compose service name "relay")
+// explicitly via RELAY_ALLOWED_HOSTS / RELAY_ALLOWED_ORIGINS; nothing is widened implicitly.
+type accessPolicy struct{ hosts, origins map[string]bool }
+
+var access = newAccessPolicy("", "")
+
+func newAccessPolicy(extraHosts, extraOrigins string) accessPolicy {
+	p := accessPolicy{
+		hosts:   map[string]bool{"127.0.0.1": true, "localhost": true},
+		origins: map[string]bool{"http://localhost:3000": true, "http://127.0.0.1:3000": true},
+	}
+	for _, h := range strings.Split(extraHosts, ",") {
+		if h = strings.TrimSpace(h); h != "" {
+			p.hosts[h] = true
+		}
+	}
+	for _, o := range strings.Split(extraOrigins, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			p.origins[o] = true
+		}
+	}
+	return p
+}
+
+// checkBind keeps the original loopback-only default. Binding any other interface
+// (required inside a container, where 127.0.0.1 is unreachable from other containers)
+// is allowed only when the operator has also declared which Host names are accepted.
+func checkBind(addr, extraHosts string) error {
+	if strings.HasPrefix(addr, "127.0.0.1:") {
+		return nil
+	}
+	if strings.TrimSpace(extraHosts) == "" {
+		return errors.New("RELAY_ADDR must bind 127.0.0.1 unless RELAY_ALLOWED_HOSTS is set (container/cluster deployments)")
+	}
+	return nil
+}
+
 func env(k, fallback string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
 	}
 	return fallback
 }
+// healthcheck lets a shell-less (distroless) container probe itself: `relay healthcheck`.
+// It calls this process's own /health over loopback, which the default Host policy accepts.
+func healthcheck() int {
+	_, port, e := net.SplitHostPort(env("RELAY_ADDR", "127.0.0.1:8080"))
+	if e != nil {
+		return 1
+	}
+	c := http.Client{Timeout: 3 * time.Second}
+	r, e := c.Get("http://127.0.0.1:" + port + "/health")
+	if e != nil {
+		return 1
+	}
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -401,9 +462,11 @@ func main() {
 	s := &Store{pool, lease}
 	a := &API{s, root, env("REGISTRY_ROOT", "registry")}
 	addr := env("RELAY_ADDR", "127.0.0.1:8080")
-	if !strings.HasPrefix(addr, "127.0.0.1:") {
-		panic("RELAY_ADDR must bind 127.0.0.1")
+	extraHosts := os.Getenv("RELAY_ALLOWED_HOSTS")
+	if e = checkBind(addr, extraHosts); e != nil {
+		panic(e)
 	}
+	access = newAccessPolicy(extraHosts, os.Getenv("RELAY_ALLOWED_ORIGINS"))
 	server := &http.Server{Addr: addr, Handler: a.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	go func() {
 		t := time.NewTicker(time.Second)

@@ -1,0 +1,20 @@
+{
+  // Remote development/verification environment (GitHub Codespaces).
+  // Purpose: run Docker, Compose and (later) kind off the developer laptop.
+  // Toolchain majors match docs/dependencies.md. kind/kubectl are added in Stage 3.
+  "name": "roadlab",
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/go:1": { "version": "1.27" },
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" },
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+  },
+  // Kafka + Postgres + several workers need more than the 2-core/8 GB machine.
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "forwardPorts": [3000, 8080],
+  "portsAttributes": {
+    "3000": { "label": "RoadLab dashboard" },
+    "8080": { "label": "Relay API", "onAutoForward": "silent" }
+  }
+}

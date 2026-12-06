@@ -1,0 +1,13 @@
+# Keep build contexts small and never ship local data, envs or credentials into images.
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+**/.DS_Store
+bin/
+storage/
+docs/
+web/
+.env
+.env.*
+scripts/workspace-env.sh
