@@ -367,6 +367,7 @@ func (a *API) artifact(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	http.ServeContent(w, r, name, st.ModTime(), f)
 }
+
 // accessPolicy is the Host/Origin allowlist (DNS-rebinding and cross-origin defence).
 // The default is the original localhost-only policy. Container and Kubernetes
 // deployments opt in to extra names (e.g. the Compose service name "relay")
@@ -412,6 +413,7 @@ func env(k, fallback string) string {
 	}
 	return fallback
 }
+
 // healthcheck lets a shell-less (distroless) container probe itself: `relay healthcheck`.
 // It calls this process's own /health over loopback, which the default Host policy accepts.
 func healthcheck() int {
