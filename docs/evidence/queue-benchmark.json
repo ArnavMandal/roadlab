@@ -1,0 +1,146 @@
+{
+  "what": "Relay claim+complete with zero work per job (scheduling overhead only, no ML)",
+  "machine": "Linux-6.8.0-1070-azure-x86_64-with-glibc2.36",
+  "cpu_count": 4,
+  "python": "3.12.11",
+  "relay_url": "http://127.0.0.1:8080",
+  "levels": [
+    {
+      "clients": 1,
+      "jobs": 400,
+      "jobs_per_client": [
+        400
+      ],
+      "elapsed_s": 2.461,
+      "throughput_jobs_per_s": 162.5,
+      "claim_latency": {
+        "p50_ms": 2.62,
+        "p95_ms": 3.89,
+        "p99_ms": 6.86
+      },
+      "complete_latency": {
+        "p50_ms": 2.53,
+        "p95_ms": 3.72,
+        "p99_ms": 4.88
+      },
+      "submit_jobs_per_s_single_client": 483.0,
+      "invariants_ok": true,
+      "bad_jobs": []
+    },
+    {
+      "clients": 2,
+      "jobs": 400,
+      "jobs_per_client": [
+        200,
+        200
+      ],
+      "elapsed_s": 1.557,
+      "throughput_jobs_per_s": 257.0,
+      "claim_latency": {
+        "p50_ms": 3.28,
+        "p95_ms": 4.81,
+        "p99_ms": 7.21
+      },
+      "complete_latency": {
+        "p50_ms": 3.17,
+        "p95_ms": 4.6,
+        "p99_ms": 5.81
+      },
+      "submit_jobs_per_s_single_client": 470.7,
+      "invariants_ok": true,
+      "bad_jobs": []
+    },
+    {
+      "clients": 4,
+      "jobs": 400,
+      "jobs_per_client": [
+        99,
+        99,
+        101,
+        101
+      ],
+      "elapsed_s": 1.015,
+      "throughput_jobs_per_s": 394.1,
+      "claim_latency": {
+        "p50_ms": 4.71,
+        "p95_ms": 7.0,
+        "p99_ms": 9.95
+      },
+      "complete_latency": {
+        "p50_ms": 4.53,
+        "p95_ms": 6.49,
+        "p99_ms": 8.16
+      },
+      "submit_jobs_per_s_single_client": 493.1,
+      "invariants_ok": true,
+      "bad_jobs": []
+    },
+    {
+      "clients": 8,
+      "jobs": 400,
+      "jobs_per_client": [
+        49,
+        49,
+        50,
+        50,
+        50,
+        50,
+        51,
+        51
+      ],
+      "elapsed_s": 1.028,
+      "throughput_jobs_per_s": 389.3,
+      "claim_latency": {
+        "p50_ms": 10.95,
+        "p95_ms": 16.19,
+        "p99_ms": 18.14
+      },
+      "complete_latency": {
+        "p50_ms": 8.13,
+        "p95_ms": 12.25,
+        "p99_ms": 13.91
+      },
+      "submit_jobs_per_s_single_client": 414.9,
+      "invariants_ok": true,
+      "bad_jobs": []
+    },
+    {
+      "clients": 16,
+      "jobs": 400,
+      "jobs_per_client": [
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25
+      ],
+      "elapsed_s": 0.989,
+      "throughput_jobs_per_s": 404.6,
+      "claim_latency": {
+        "p50_ms": 22.37,
+        "p95_ms": 28.94,
+        "p99_ms": 32.53
+      },
+      "complete_latency": {
+        "p50_ms": 15.23,
+        "p95_ms": 19.97,
+        "p99_ms": 21.47
+      },
+      "submit_jobs_per_s_single_client": 403.9,
+      "invariants_ok": true,
+      "bad_jobs": []
+    }
+  ],
+  "limitations": "Single machine: clients, Relay and PostgreSQL share the same CPUs. Each claim also runs the lease reaper. Not a multi-host scalability claim."
+}
