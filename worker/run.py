@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import threading
 import time
 import urllib.error
@@ -132,7 +133,17 @@ def main():
     p.add_argument("--once", action="store_true")
     p.add_argument("--device", default="cpu")
     a = p.parse_args()
-    while True:
+    # Graceful drain: SIGTERM (docker stop, Kubernetes pod deletion/rollout) stops new
+    # claims but lets the current job finish within the grace period. If the grace period
+    # runs out, SIGKILL follows and lease expiry recovers the job as before.
+    stopping = threading.Event()
+
+    def request_stop(signum, frame):
+        print(json.dumps({"event": "drain_requested", "worker": a.name}), flush=True)
+        stopping.set()
+
+    signal.signal(signal.SIGTERM, request_stop)
+    while not stopping.is_set():
         try:
             job = request("/claim", {"worker": a.name})
             if job:
@@ -141,7 +152,8 @@ def main():
                 return
         except (HTTPError, OSError, urllib.error.URLError) as e:
             print(json.dumps({"event": "claim_error", "error": str(e)}), flush=True)
-        time.sleep(0.4)
+        stopping.wait(0.4)
+    print(json.dumps({"event": "drained", "worker": a.name}), flush=True)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,8 @@
     // Needed for `gh codespace ssh` (remote test/benchmark runs from a laptop terminal).
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  // Kafka + Postgres + several workers need more than the 2-core/8 GB machine.
+  "postCreateCommand": "bash .devcontainer/install-k8s-tools.sh",
+  // kind + Postgres + several PyTorch workers need more than the 2-core/8 GB machine.
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
   "forwardPorts": [3000, 8080],
   "portsAttributes": {

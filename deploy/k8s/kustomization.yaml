@@ -1,0 +1,21 @@
+# Local Kubernetes deployment (kind). Simulated infrastructure for development and
+# failure demonstrations, NOT a production configuration. See README "Kubernetes".
+#   scripts/k8s_up.sh     # create cluster, load images, generate secret, apply, wait
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: roadlab
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - data.yaml
+  - relay.yaml
+  - worker.yaml
+  - web.yaml
+# The PostgreSQL password is generated per machine by scripts/k8s_up.sh into
+# local/postgres.env, which is git-ignored. No credential is committed.
+secretGenerator:
+  - name: postgres
+    envs: [local/postgres.env]
+generatorOptions:
+  disableNameSuffixHash: true

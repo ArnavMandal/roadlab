@@ -1,0 +1,3 @@
+# Generated per machine by scripts/k8s_up.sh; never commit.
+*
+!.gitignore

@@ -1,0 +1,38 @@
+# ML workers scale independently of the API:  kubectl -n roadlab scale deploy/worker --replicas=N
+# Pod deletion sends SIGTERM: the worker stops claiming and finishes its current job within
+# terminationGracePeriodSeconds. A hard kill instead falls back to lease-expiry recovery.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+      initContainers:
+        - name: wait-for-fixture
+          image: roadlab/worker:dev
+          imagePullPolicy: IfNotPresent
+          command: [sh, -c, "until [ -f /data/registry/.fixture-ready ]; do sleep 1; done"]
+          volumeMounts: [{ name: data, mountPath: /data/registry, subPath: registry, readOnly: true }]
+      containers:
+        - name: worker
+          image: roadlab/worker:dev
+          imagePullPolicy: IfNotPresent
+          envFrom: [{ configMapRef: { name: roadlab } }]
+          env:
+            # Pod name becomes the worker ID recorded on each attempt.
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+          args: [--name, $(POD_NAME)]
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data/storage, subPath: storage }
+            - { name: data, mountPath: /data/registry, subPath: registry, readOnly: true }
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: roadlab-data } }]

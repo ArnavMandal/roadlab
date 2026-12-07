@@ -133,6 +133,12 @@ func (a *API) spec(req Request) ([]byte, error) {
 }
 func (a *API) routes() http.Handler {
 	mux := http.NewServeMux()
+	// Liveness: the process can serve HTTP. Deliberately independent of PostgreSQL, so a
+	// database outage makes pods unready (removed from the Service) instead of restarting
+	// every API replica at once. /health (readiness) still checks the database.
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, 200, map[string]string{"status": "ok"})
+	})
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		if e := a.store.pool.Ping(r.Context()); e != nil {
 			failure(w, e)
@@ -445,8 +451,17 @@ func main() {
 		panic(e)
 	}
 	defer pool.Close()
-	if _, e = pool.Exec(ctx, schema); e != nil {
-		panic(e)
+	// PostgreSQL may still be starting (Compose/Kubernetes cold start), and concurrent
+	// replicas can race on CREATE ... IF NOT EXISTS. Retry briefly instead of crash-looping.
+	for attempt, deadline := 1, time.Now().Add(60*time.Second); ; attempt++ {
+		if _, e = pool.Exec(ctx, schema); e == nil {
+			break
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			panic(e)
+		}
+		slog.Warn("database not ready, retrying", "attempt", attempt, "error", e)
+		time.Sleep(time.Second)
 	}
 	rootPath := env("ARTIFACT_ROOT", "storage/artifacts")
 	if e = os.MkdirAll(rootPath, 0755); e != nil {
