@@ -98,6 +98,31 @@ services:
     init: true
     restart: unless-stopped
 
+  # Metrics (optional): docker compose --profile app --profile metrics up -d --wait
+  #   Prometheus http://localhost:9090   Grafana http://localhost:3001 (dashboard "RoadLab Relay")
+  prometheus:
+    profiles: [metrics]
+    image: prom/prometheus:v3.16.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./deploy/metrics/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    restart: unless-stopped
+
+  grafana:
+    profiles: [metrics]
+    image: grafana/grafana:13.3.2
+    environment:
+      # Anonymous read-only viewer: fine for a localhost-bound dev dashboard, not for anything shared.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/roadlab.json
+    ports: ["127.0.0.1:3001:3000"]
+    volumes:
+      - ./deploy/metrics/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./deploy/metrics/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    depends_on: [prometheus]
+    restart: unless-stopped
+
 volumes:
   relay_pg:
   storage:

@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -145,6 +146,28 @@ func (a *API) routes() http.Handler {
 			return
 		}
 		jsonOut(w, 200, map[string]string{"status": "ok"})
+	})
+	// Prometheus text exposition, written by hand to avoid a client-library dependency.
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+		jobs, attempts, e := a.store.stateCounts(r.Context())
+		if e != nil {
+			failure(w, e)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		write := func(name, help, kind string, values map[string]int64) {
+			fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n", name, help, name, kind)
+			states := make([]string, 0, len(values))
+			for k := range values {
+				states = append(states, k)
+			}
+			sort.Strings(states)
+			for _, k := range states {
+				fmt.Fprintf(w, "%s{state=%q} %d\n", name, k, values[k])
+			}
+		}
+		write("relay_jobs", "Jobs by current state (queued = queue depth).", "gauge", jobs)
+		write("relay_attempts_total", "Attempts by state; expired = recovered by lease expiry.", "counter", attempts)
 	})
 	mux.HandleFunc("GET /registry", func(w http.ResponseWriter, r *http.Request) {
 		out := map[string]any{}

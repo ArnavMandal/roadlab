@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -87,6 +88,15 @@ func TestHTTPContractAndArtifactContainment(t *testing.T) {
 	}
 	if code, _ = call("GET", "/jobs/"+j.ID+"/artifacts/%2e%2e%2fsecret.png", "", nil); code == 200 {
 		t.Fatal("traversal accepted")
+	}
+	code, raw = call("GET", "/metrics", "", nil)
+	for _, line := range []string{
+		"# TYPE relay_jobs gauge", `relay_jobs{state="succeeded"} 1`, `relay_jobs{state="queued"} 0`,
+		"# TYPE relay_attempts_total counter", `relay_attempts_total{state="succeeded"} 1`, `relay_attempts_total{state="expired"} 0`,
+	} {
+		if code != 200 || !strings.Contains(string(raw), line+"\n") {
+			t.Fatalf("metrics missing %q (code %d):\n%s", line, code, raw)
+		}
 	}
 	r := httptest.NewRequest("POST", "/claim", bytes.NewBufferString(`{"worker":"evil"}`))
 	r.Host = "127.0.0.1:8080"

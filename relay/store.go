@@ -219,3 +219,36 @@ func (s *Store) mutate(ctx context.Context, jid, token, action string, progress 
 	}
 	return j, e
 }
+
+// stateCounts returns row counts per state for jobs and attempts, read from PostgreSQL
+// (the source of truth) so every Relay replica reports the same values. Attempts are never
+// deleted, so attempt counts only grow and can be used as Prometheus counters.
+func (s *Store) stateCounts(ctx context.Context) (jobs, attempts map[string]int64, err error) {
+	jobs = map[string]int64{"queued": 0, "running": 0, "succeeded": 0, "failed": 0}
+	attempts = map[string]int64{"running": 0, "succeeded": 0, "failed": 0, "expired": 0}
+	for _, t := range []struct {
+		query string
+		into  map[string]int64
+	}{
+		{"SELECT state, count(*) FROM jobs GROUP BY state", jobs},
+		{"SELECT state, count(*) FROM attempts GROUP BY state", attempts},
+	} {
+		rows, e := s.pool.Query(ctx, t.query)
+		if e != nil {
+			return nil, nil, e
+		}
+		for rows.Next() {
+			var state string
+			var n int64
+			if e = rows.Scan(&state, &n); e != nil {
+				rows.Close()
+				return nil, nil, e
+			}
+			t.into[state] = n
+		}
+		if e = rows.Err(); e != nil {
+			return nil, nil, e
+		}
+	}
+	return jobs, attempts, nil
+}

@@ -57,6 +57,8 @@ python3 scripts/k8s_demo.py   # hard-kill, graceful-drain and scaling checks aga
 
 On Kubernetes, `/livez` (liveness) does not touch the database and `/health` (readiness) does, so a database outage removes Relay pods from the Service instead of restarting them. Deleting a worker pod sends SIGTERM: the worker finishes its current job and claims nothing new. A force-killed worker's job is recovered by lease expiry. Measured results: [Compose](docs/evidence/stage1-containers.md) · [kind](docs/evidence/stage3-kubernetes.json).
 
+**Metrics (optional):** `docker compose --profile app --profile metrics up -d --build --wait` adds Prometheus (http://localhost:9090) and Grafana (http://localhost:3001, dashboard "RoadLab Relay": queue depth, throughput, failed attempts, lease recoveries). Relay's `GET /metrics` reads job and attempt counts from PostgreSQL on each scrape, so every replica reports the same numbers. There is no alerting. [Verification](docs/evidence/stage4-metrics.md).
+
 Directory layout:
 
 ```text
