@@ -136,14 +136,18 @@ def main():
     # Graceful drain: SIGTERM (docker stop, Kubernetes pod deletion/rollout) stops new
     # claims but lets the current job finish within the grace period. If the grace period
     # runs out, SIGKILL follows and lease expiry recovers the job as before.
-    stopping = threading.Event()
+    #
+    # The handler only assigns a flag. It must not print or take locks: it runs between
+    # bytecodes of the main thread, which is usually mid-print (progress logging), and a
+    # nested print raises "reentrant call" inside the job; Event.set() could deadlock.
+    stopping = False
 
     def request_stop(signum, frame):
-        print(json.dumps({"event": "drain_requested", "worker": a.name}), flush=True)
-        stopping.set()
+        nonlocal stopping
+        stopping = True
 
     signal.signal(signal.SIGTERM, request_stop)
-    while not stopping.is_set():
+    while not stopping:
         try:
             job = request("/claim", {"worker": a.name})
             if job:
@@ -152,7 +156,8 @@ def main():
                 return
         except (HTTPError, OSError, urllib.error.URLError) as e:
             print(json.dumps({"event": "claim_error", "error": str(e)}), flush=True)
-        stopping.wait(0.4)
+        if not stopping:
+            time.sleep(0.4)
     print(json.dumps({"event": "drained", "worker": a.name}), flush=True)
 
 
