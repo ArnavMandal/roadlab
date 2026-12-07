@@ -1,9 +1,24 @@
+# Local development only. Not a production deployment.
+#
+#   docker compose up -d --wait                  # PostgreSQL only (native workflow, unchanged)
+#   docker compose --profile app up -d --build --wait   # full containerized stack
+#   docker compose --profile app up -d --scale worker=4 # independent worker scaling
+#
+# All published ports bind 127.0.0.1: the API is unauthenticated by design (see docs/architecture.md).
+# Credentials below are local-development defaults; override via the shell, never commit real ones.
+
+x-app-env: &app-env
+  STORAGE_ROOT: /data/storage
+  ARTIFACT_ROOT: /data/storage/artifacts
+  REGISTRY_ROOT: /data/registry
+  LEASE_SECONDS: ${LEASE_SECONDS:-12}
+
 services:
   postgres:
     image: postgres:16.13
     environment:
       POSTGRES_USER: roadlab
-      POSTGRES_PASSWORD: roadlab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roadlab}
       POSTGRES_DB: roadlab
     ports: ["127.0.0.1:54329:5432"]
     volumes: ["relay_pg:/var/lib/postgresql/data"]
@@ -12,5 +27,78 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  # One-shot: sync baked registry manifests into the shared registry volume, then
+  # regenerate the deterministic synthetic fixture *and* its manifests together, so the
+  # image hashes recorded in the registry always match the files workers will verify.
+  init:
+    profiles: [app]
+    build: { context: ., dockerfile: worker/Dockerfile }
+    image: roadlab/worker:dev
+    environment: *app-env
+    entrypoint: ["sh", "-c", "mkdir -p /data/storage/artifacts && cp -R /app/registry/. /data/registry/ && python -m worker.fixtures"]
+    volumes:
+      - storage:/data/storage
+      - registry:/data/registry
+    restart: "no"
+
+  relay:
+    profiles: [app]
+    build: { context: ., dockerfile: relay/Dockerfile }
+    image: roadlab/relay:dev
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgres://roadlab:${POSTGRES_PASSWORD:-roadlab}@postgres:5432/roadlab?sslmode=disable
+      RELAY_ADDR: 0.0.0.0:8080
+      # Explicit opt-in to the Compose service name; localhost stays allowed for the host port.
+      RELAY_ALLOWED_HOSTS: relay
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - storage:/data/storage:ro   # Relay only reads/verifies attempt artifacts.
+      - registry:/data/registry:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      init: { condition: service_completed_successfully }
+    # Healthcheck is defined in the image (`relay healthcheck`, distroless has no shell).
+    restart: unless-stopped
+
+  worker:
+    profiles: [app]
+    build: { context: ., dockerfile: worker/Dockerfile }   # same image as init; cached
+    image: roadlab/worker:dev
+    environment:
+      <<: *app-env
+      RELAY_URL: http://relay:8080
+    # Container hostname becomes the worker ID recorded on each attempt.
+    entrypoint: ["sh", "-c", "exec python -m worker.run --name \"$$HOSTNAME\""]
+    volumes:
+      - storage:/data/storage
+      - registry:/data/registry:ro
+    depends_on:
+      relay: { condition: service_healthy }
+    # tini as PID 1 forwards SIGTERM; without it Python-as-PID-1 ignores SIGTERM and
+    # `docker stop` waits for SIGKILL. A killed worker's job is recovered by lease expiry.
+    init: true
+    stop_grace_period: 15s
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
+      resources:
+        limits: { cpus: "1.0", memory: 1g }
+    restart: unless-stopped
+
+  web:
+    profiles: [app]
+    build:
+      context: web
+      args: { RELAY_URL: "http://relay:8080" }
+    image: roadlab/web:dev
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      relay: { condition: service_healthy }
+    init: true
+    restart: unless-stopped
+
 volumes:
   relay_pg:
+  storage:
+  registry:
