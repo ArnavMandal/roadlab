@@ -3,12 +3,16 @@
   // Purpose: run Docker, Compose and (later) kind off the developer laptop.
   // Toolchain majors match docs/dependencies.md. kind/kubectl are added in Stage 3.
   "name": "roadlab",
-  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+  // Prebuilt Python 3.12 image: the python *feature* compiles CPython from source and
+  // failed during Codespaces creation (recorded 2026-12-07), so it is not used.
+  // The Dockerfile only removes a broken apt source; see the comment there.
+  "build": { "dockerfile": "Dockerfile" },
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/go:1": { "version": "1.27" },
-    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" },
-    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    // Needed for `gh codespace ssh` (remote test/benchmark runs from a laptop terminal).
+    "ghcr.io/devcontainers/features/sshd:1": {}
   },
   // Kafka + Postgres + several workers need more than the 2-core/8 GB machine.
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
