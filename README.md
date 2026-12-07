@@ -16,6 +16,14 @@ The current KITTI example uses a small RGB U-Net, recording-separated splits cov
 
 [Real-workload recovery and per-category results](docs/kitti-v2-run.md) · [Queue design](docs/architecture.md)
 
+**V2 (infrastructure):**
+- The stack also runs in Docker Compose and on a local kind Kubernetes cluster. Hard-kill, graceful-drain and worker-scaling checks there are read back from PostgreSQL.
+- Relay exposes Prometheus metrics, shown on a provisioned Grafana dashboard.
+- GitHub Actions CI (`.github/workflows/ci.yml`) runs the Go, Python and web checks, builds every image and runs a Compose smoke test on every push and pull request.
+- Benchmarks measure queue capacity and worker scaling.
+
+All of this is local or simulated infrastructure, not a production deployment. [Compose](docs/evidence/stage1-containers.md) · [kind](docs/evidence/stage3-kubernetes.json) · [metrics](docs/evidence/stage4-metrics.md) · [CI](docs/evidence/stage5-ci.md) · [benchmarks](docs/evidence/stage6-benchmarks.md)
+
 ## Why one repository?
 
 RoadLab and Relay form one monorepo with separate components and native processes:

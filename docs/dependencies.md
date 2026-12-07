@@ -6,7 +6,10 @@ Verified locally on macOS 26.0.1, arm64, 8 logical CPUs, Python 3.12.11, Node 24
 | --- | --- | --- |
 | Go | language minimum 1.26; verified toolchain 1.27.3 | `relay/go.mod` |
 | pgx | 5.7.6 | `relay/go.mod`, `go.sum` |
-| PostgreSQL Compose | 16.13 | `compose.yaml` (not run here: Docker absent) |
+| PostgreSQL Compose | 16.13 | `compose.yaml` (run in a GitHub Codespace and in CI; Docker absent on the original Mac) |
+| Prometheus / Grafana (optional `metrics` profile) | v3.16.0 / 13.3.2 | `compose.yaml` |
+| kind / kubectl (local Kubernetes) | v0.33.0 / v1.37.3 (kubectl checksum-verified) | `.devcontainer/install-k8s-tools.sh` |
+| GitHub Actions | checkout v7.0.1, setup-go v7.1.0, setup-python v7.1.0, setup-node v7.2.0, pinned by commit SHA | `.github/workflows/ci.yml` |
 | Next.js | 16.4.5 | `web/package.json`, `package-lock.json` |
 | React / React DOM | 19.3.1 | package lock |
 | TypeScript | 5.9.3 | package lock |

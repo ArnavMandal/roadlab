@@ -2,6 +2,15 @@
 
 **Real-data update:** subsequent work completed both a [40-image subset run](kitti-small-run.md) and an [all-289-image run](kitti-full-run.md), including official sequence mapping, overlay inspection, CPU training and held-out evaluation. Earlier no-KITTI statements below describe the initial synthetic-only milestone. The full report records current coverage limitations.
 
+**V2 infrastructure update (December 7, 2026):** this work ran in a 4-vCPU GitHub Codespace, not on the original Mac:
+- Compose: [Stage 1](evidence/stage1-containers.md)
+- kind Kubernetes failure demos: [Stage 3](evidence/stage3-kubernetes.json)
+- Prometheus/Grafana: [Stage 4](evidence/stage4-metrics.md)
+- GitHub Actions CI: [Stage 5](evidence/stage5-ci.md)
+- Benchmarks: [Stage 6](evidence/stage6-benchmarks.md)
+
+CI found a worker SIGTERM race and the benchmarks found an unnecessary poll delay after every job; both are fixed, and the details are in those reports.
+
 These are observations from actual execution, not intended future behavior.
 
 ## Implemented
@@ -66,6 +75,6 @@ Queue wait is first-attempt start minus job creation; end-to-end is attempt fini
 
 - Actual KITTI image download, all-road pairing against that download, decoded overlay inspection, official raw-mapping normalization and group separation.
 - Full real-data training and held-out real-data evaluation. No such result was fabricated.
-- CUDA/MPS execution, Docker Compose execution, power-loss behavior, backup/restore and multi-host deployment.
+- CUDA/MPS execution, power-loss behavior, backup/restore and multi-host deployment. (Docker Compose and single-node kind were verified later; see the V2 update above.)
 
 The synthetic local workflow is working. Real KITTI scientific validation remains a separate required milestone after the manual dataset steps.

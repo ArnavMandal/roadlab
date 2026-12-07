@@ -75,8 +75,16 @@ Only accepted attempts are served by the API. Old attempt directories can remain
 
 **At-least-once execution:** work may run twice. Fencing protects the single accepted result reference; it does not prevent duplicate computation or provide exactly-once execution.
 
+## Health, metrics and shutdown
+
+- **`/livez` vs `/health`:** `/livez` only shows the process can serve HTTP; Kubernetes uses it for liveness. `/health` also pings PostgreSQL and is the readiness check. A database outage therefore takes Relay pods out of the Service instead of restarting every replica at once.
+- **Startup:** Relay retries schema setup for up to 60 s, so it waits for a PostgreSQL that is still starting instead of crash-looping.
+- **`/metrics`:** reports job and attempt counts per state, read from PostgreSQL on each scrape. Every replica reports the same numbers, and the dashboard uses `max()` to collapse duplicates. Attempts are never deleted, so `relay_attempts_total{state="expired"}` only grows and counts lease recoveries.
+- **Graceful drain:** SIGTERM (`docker stop`, pod deletion) stops a worker from claiming new jobs, but it finishes the current one within the grace period. If the grace period runs out, SIGKILL follows and lease expiry recovers the job as usual. The signal handler only assigns a flag: printing or taking locks inside it once made the in-flight job fail (see [CI evidence](evidence/stage5-ci.md)).
+- **Polling:** a worker waits 0.4 s only after an empty or failed claim. After finishing a job it claims again immediately.
+
 ## Local trust boundary
 
-Go binds to 127.0.0.1; Next and Compose port mappings also bind locally. The API accepts registered tasks/configurations, not shell commands. Registry IDs and artifact basenames are validated. Go `os.Root` prevents traversal and symlink escape from the artifact root. Python resolves dataset/checkpoint paths beneath `STORAGE_ROOT` and verifies hashes. Host headers and browser origins are restricted to localhost to reject cross-origin requests and DNS rebinding; the dashboard proxies through the same origin.
+Go binds to 127.0.0.1; Next and Compose port mappings also bind locally. Inside containers Relay listens on 0.0.0.0, but only within the Compose network or the cluster. Accepting the service name `relay` as a Host header is an explicit opt-in via `RELAY_ALLOWED_HOSTS`. The API accepts registered tasks/configurations, not shell commands. Registry IDs and artifact basenames are validated. Go `os.Root` prevents traversal and symlink escape from the artifact root. Python resolves dataset/checkpoint paths beneath `STORAGE_ROOT` and verifies hashes. Host headers and browser origins are restricted to localhost to reject cross-origin requests and DNS rebinding; the dashboard proxies through the same origin.
 
 Workers and local registry maintainers are trusted. A malicious same-user process can alter files or call unauthenticated worker endpoints; lease tokens are correctness fences, not a multi-tenant authorization system. Do not expose this setup publicly. Result digests detect a modified accepted JSON file. Multi-host shared storage, authentication and hostile-worker isolation are not implemented.
