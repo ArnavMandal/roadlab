@@ -148,6 +148,7 @@ def main():
 
     signal.signal(signal.SIGTERM, request_stop)
     while not stopping:
+        job = None
         try:
             job = request("/claim", {"worker": a.name})
             if job:
@@ -156,7 +157,9 @@ def main():
                 return
         except (HTTPError, OSError, urllib.error.URLError) as e:
             print(json.dumps({"event": "claim_error", "error": str(e)}), flush=True)
-        if not stopping:
+        # Poll delay only when the queue was empty (or the claim failed). After a job,
+        # claim again immediately: sleeping here cost ~44% of a worker's capacity on 0.5 s jobs.
+        if not stopping and not job:
             time.sleep(0.4)
     print(json.dumps({"event": "drained", "worker": a.name}), flush=True)
 

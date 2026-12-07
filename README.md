@@ -95,7 +95,10 @@ Benchmark requires a running Relay on 8080 and **no other workers**. It starts a
 ```sh
 bin/relay                 # Terminal 1, from repository root
 .venv/bin/python scripts/benchmark.py --jobs 30 --workers 2 --duration .1  # Terminal 2
+.venv/bin/python scripts/queue_benchmark.py   # queue capacity: claim+complete, 1..16 clients
 ```
+
+On a 4-vCPU Codespace the queue sustains about 400 jobs/s of pure scheduling overhead, and fake-job throughput scales close to linearly from 1 to 8 workers: [benchmarks](docs/evidence/stage6-benchmarks.md).
 
 Actual results and proof: [verification report](docs/verification.md). No uncollected measurements are reported.
 

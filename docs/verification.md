@@ -47,6 +47,8 @@ The Next.js production build and TypeScript check passed. Browser checks confirm
 
 ## Measured scheduling benchmark
 
+The newer Codespace measurements (queue capacity and worker scaling, including the poll-delay fix) are in [Stage 6 benchmarks](evidence/stage6-benchmarks.md). The original native macOS run below predates that fix.
+
 [Full report including job IDs](evidence/fake-benchmark.json). Machine: macOS 26.0.1 arm64, 8 logical CPUs, Python 3.12.11; PostgreSQL 14.18; native Go API. Exact hardware model and RAM were not available to the sandbox.
 
 Configuration: 30 fake jobs submitted as a burst, two newly started workers, 0.1 seconds sleep per job, no injected failures, one allowed attempt, 0.4-second worker polling delay. No ML inference. Total measured time includes submission, worker startup and completion polling.
