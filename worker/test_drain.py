@@ -49,10 +49,16 @@ class DrainTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
         with tempfile.TemporaryDirectory() as tmp:
+            # PYTHONFAULTHANDLER: SIGABRT makes the worker print every thread's stack before dying.
             env = {**os.environ, "RELAY_URL": f"http://127.0.0.1:{server.server_port}",
-                   "STORAGE_ROOT": tmp, "ARTIFACT_ROOT": tmp}
+                   "STORAGE_ROOT": tmp, "ARTIFACT_ROOT": tmp, "PYTHONFAULTHANDLER": "1"}
             proc = subprocess.Popen([sys.executable, "-m", "worker.run", "--name", "drain-test"],
                                     cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
+            # Watchdog: never hang the suite. If the worker stalls, dump its stacks and end it.
+            watchdog = threading.Timer(60, proc.send_signal, args=(signal.SIGABRT,))
+            watchdog.start()
+            self.addCleanup(watchdog.cancel)
+            self.addCleanup(lambda: proc.poll() is None and proc.kill())
             events = []
             for line in proc.stdout:
                 events.append(json.loads(line)["event"])
@@ -60,7 +66,7 @@ class DrainTests(unittest.TestCase):
                     proc.send_signal(signal.SIGTERM)  # mid-job
                 if events[-1] == "drained":
                     break
-            self.assertEqual(proc.wait(timeout=15), 0)
+            self.assertEqual(proc.wait(timeout=15), 0, f"worker events: {events}, calls: {StubRelay.calls}")
         self.assertEqual(events[-1], "drained")
         self.assertIn("accepted", events, "in-flight job must complete after SIGTERM")
         self.assertEqual(StubRelay.calls.count("/claim"), 1, "no new claims after SIGTERM")
