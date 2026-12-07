@@ -10,7 +10,9 @@
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/go:1": { "version": "1.27" },
-    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    // Needed for `gh codespace ssh` (remote test/benchmark runs from a laptop terminal).
+    "ghcr.io/devcontainers/features/sshd:1": {}
   },
   // Kafka + Postgres + several workers need more than the 2-core/8 GB machine.
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
