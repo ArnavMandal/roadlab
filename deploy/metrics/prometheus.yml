@@ -1,0 +1,7 @@
+# Local development only. Scrapes Relay's /metrics, which reads job/attempt counts from PostgreSQL.
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: relay
+    static_configs:
+      - targets: ["relay:8080"]
