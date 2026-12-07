@@ -5,7 +5,8 @@
   "name": "roadlab",
   // Prebuilt Python 3.12 image: the python *feature* compiles CPython from source and
   // failed during Codespaces creation (recorded 2026-12-07), so it is not used.
-  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  // The Dockerfile only removes a broken apt source; see the comment there.
+  "build": { "dockerfile": "Dockerfile" },
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/go:1": { "version": "1.27" },
