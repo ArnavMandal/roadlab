@@ -43,6 +43,20 @@ docker compose up -d --wait
 
 For editing the dashboard: `./scripts/start.sh` uses Next's webpack development server. In a restricted environment without filesystem events, use `WATCHPACK_POLLING=true ./scripts/start.sh`. No cloud services or authentication are needed. Keep this unauthenticated development system bound to localhost.
 
+### Containers and Kubernetes (optional, local only)
+
+The same components also run as containers. These setups are for local development and failure demonstrations, not production deployments.
+
+```sh
+docker compose --profile app up -d --build --wait     # full stack in Compose
+docker compose --profile app up -d --scale worker=4   # more workers
+
+scripts/k8s_up.sh          # single-node kind cluster: build, load images, apply deploy/k8s
+python3 scripts/k8s_demo.py   # hard-kill, graceful-drain and scaling checks against PostgreSQL
+```
+
+On Kubernetes, `/livez` (liveness) does not touch the database and `/health` (readiness) does, so a database outage removes Relay pods from the Service instead of restarting them. Deleting a worker pod sends SIGTERM: the worker finishes its current job and claims nothing new. A force-killed worker's job is recovered by lease expiry. Measured results: [Compose](docs/evidence/stage1-containers.md) · [kind](docs/evidence/stage3-kubernetes.json).
+
 Directory layout:
 
 ```text
@@ -50,7 +64,8 @@ relay/     HTTP API, generic queue transactions, SQL schema, integration tests
 worker/    API client, fake workload, dataset adapter, U-Net, train/evaluate
 web/       Next.js + TypeScript dashboard, CSS, HTTP proxy only (no database)
 registry/  local dataset/model JSON manifests; snapshotted at submission
-scripts/   setup, process supervisor, crash demo, benchmark
+scripts/   setup, process supervisor, crash demo, benchmark, kind bring-up/demo
+deploy/    Kubernetes manifests (kind, local only)
 storage/   generated/downloaded data, checkpoints, artifacts (Git-ignored)
 docs/      design, learning guide, data/model cards, measured verification
 ```

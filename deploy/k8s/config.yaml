@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: roadlab
+data:
+  LEASE_SECONDS: "12"
+  STORAGE_ROOT: /data/storage
+  ARTIFACT_ROOT: /data/storage/artifacts
+  REGISTRY_ROOT: /data/registry
+  RELAY_ADDR: 0.0.0.0:8080
+  # Explicit opt-in to in-cluster Service names; localhost stays allowed (probes, port-forward).
+  RELAY_ALLOWED_HOSTS: relay,relay.roadlab.svc,relay.roadlab.svc.cluster.local
+  RELAY_URL: http://relay:8080

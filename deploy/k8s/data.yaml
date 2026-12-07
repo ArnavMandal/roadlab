@@ -1,0 +1,41 @@
+# Shared artifact + registry volume. Relay verifies result.json written by workers, so
+# both must see the same files. ReadWriteOnce means "one NODE", so on single-node kind
+# every pod can mount it. LIMITATION: this does not work across nodes; a multi-node
+# cluster needs object storage (e.g. S3) and a corresponding Relay/worker change.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: roadlab-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+# One-shot: sync baked registry manifests, regenerate the synthetic fixture and its
+# manifests together (PNG bytes differ by platform; see docs/evidence/stage1-containers.md),
+# then write a marker that Relay and worker pods wait for.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: init
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+      containers:
+        - name: init
+          image: roadlab/worker:dev
+          imagePullPolicy: IfNotPresent
+          envFrom: [{ configMapRef: { name: roadlab } }]
+          command: [sh, -c]
+          args:
+            - >-
+              mkdir -p /data/storage/artifacts /data/registry &&
+              cp -R /app/registry/. /data/registry/ &&
+              python -m worker.fixtures &&
+              touch /data/registry/.fixture-ready
+          volumeMounts:
+            - { name: data, mountPath: /data/storage, subPath: storage }
+            - { name: data, mountPath: /data/registry, subPath: registry }
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: roadlab-data } }]
