@@ -1,26 +1,26 @@
 {
-  "run": "41ef7883",
+  "run": "7f7a7207",
   "environment": "kind single-node cluster in a GitHub Codespace (4 vCPU/16 GB); simulated, not production",
   "hard_kill": {
-    "pod": "worker-85688c47c4-vlsh4",
-    "job": "28878e456cad9387c2b8c442100acac0",
-    "attempts": "worker-85688c47c4-vlsh4:expired,worker-85688c47c4-97tsg:succeeded",
-    "kill_to_job_succeeded_s": 35.3,
-    "kill_to_replacement_ready_s": 35.3,
+    "pod": "worker-85688c47c4-9zptj",
+    "job": "eeb1837c5c33d1a463de9d5a49c25a4e",
+    "attempts": "worker-85688c47c4-9zptj:expired,worker-85688c47c4-qbwj6:succeeded",
+    "kill_to_job_succeeded_s": 34.5,
+    "kill_to_replacement_ready_s": 34.5,
     "lease_seconds": 12,
     "passed": true
   },
   "graceful_delete": {
-    "pod": "worker-85688c47c4-94z88",
-    "job": "fdfa71a0ece9e6ada96145ec6523829c",
-    "attempts": "worker-85688c47c4-94z88:succeeded",
+    "pod": "worker-85688c47c4-qbwj6",
+    "job": "64d6cc33f07748eb2bb60d70e87ff243",
+    "attempts": "worker-85688c47c4-qbwj6:succeeded",
     "new_claims_after_sigterm": 0,
-    "delete_to_job_succeeded_s": 6.2,
+    "delete_to_job_succeeded_s": 6.3,
     "passed": true
   },
   "scaling": {
     "replicas": "2 -> 4 -> 1",
-    "scale_up_to_ready_s": 2.2,
+    "scale_up_to_ready_s": 2.3,
     "distinct_worker_pods_used": 6,
     "passed": true
   },
